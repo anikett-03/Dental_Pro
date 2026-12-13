@@ -59,8 +59,8 @@ export const LoginPage: React.FC = () => {
       } else {
         await login({ email: formData.email, password: formData.password });
       }
-    } catch (err: any) {
-      setError(err.message || 'Authentication failed. Please verify credentials.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Authentication failed. Please verify credentials.');
     } finally {
       setLoading(false);
     }
