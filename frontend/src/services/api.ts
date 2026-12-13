@@ -42,6 +42,16 @@ export interface User {
   created_at: string;
 }
 
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface RegisterData extends LoginCredentials {
+  name: string;
+  role: User['role'];
+}
+
 export interface PredictionResult {
   label: string;
   confidence: number;
@@ -75,7 +85,7 @@ export interface HealthScore {
 
 export const api = {
   // 1. Auth Endpoints
-  async register(data: any): Promise<User> {
+  async register(data: RegisterData): Promise<User> {
     const res = await fetch(`${API_BASE_URL}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -88,7 +98,7 @@ export const api = {
     return safeJsonResponse<User>(res, 'Registration failed');
   },
 
-  async login(data: any): Promise<{ access_token: string; role: string; name: string }> {
+  async login(data: LoginCredentials): Promise<{ access_token: string; role: User['role']; name: string }> {
     const params = new URLSearchParams();
     params.append('username', data.email);
     params.append('password', data.password);

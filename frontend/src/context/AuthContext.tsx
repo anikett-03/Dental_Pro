@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api';
-import type { User } from '../services/api';
+import type { LoginCredentials, RegisterData, User } from '../services/api';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   isAuthenticated: boolean;
-  login: (credentials: any) => Promise<void>;
-  register: (profile: any) => Promise<void>;
+  login: (credentials: LoginCredentials) => Promise<void>;
+  register: (profile: RegisterData) => Promise<void>;
   logout: () => void;
 }
 
@@ -37,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, []);
 
-  const login = async (credentials: any) => {
+  const login = async (credentials: LoginCredentials) => {
     setLoading(true);
     try {
       const res = await api.login(credentials);
@@ -54,7 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (profile: any) => {
+  const register = async (profile: RegisterData) => {
     setLoading(true);
     try {
       await api.register(profile);
