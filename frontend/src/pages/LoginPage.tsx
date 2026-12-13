@@ -53,11 +53,13 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
+      const email = formData.email.trim();
       if (isRegistering) {
-        if (!formData.name.trim()) throw new Error('Please enter your name');
-        await register(formData);
+        const name = formData.name.trim();
+        if (!name) throw new Error('Please enter your name');
+        await register({ ...formData, name, email });
       } else {
-        await login({ email: formData.email, password: formData.password });
+        await login({ email, password: formData.password });
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Authentication failed. Please verify credentials.');
