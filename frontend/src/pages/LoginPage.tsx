@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Activity, ShieldAlert } from 'lucide-react';
+import type { RegisterData } from '../services/api';
 
 export const LoginPage: React.FC = () => {
   const { login, register, isAuthenticated, user } = useAuth();
@@ -9,7 +10,7 @@ export const LoginPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   
   const [isRegistering, setIsRegistering] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<RegisterData>({
     name: '',
     email: '',
     password: '',

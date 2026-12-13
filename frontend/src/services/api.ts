@@ -52,7 +52,7 @@ const safeJsonResponse = async <T>(res: Response, context: string): Promise<T> =
     return JSON.parse(text) as T;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith(`${context}:`)) throw error;
-    throw new Error(`${context}: The server response was incomplete. Please try again.`);
+    throw new Error(`${context}: The server response was incomplete. Please try again.`, { cause: error });
   }
 };
 
