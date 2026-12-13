@@ -127,6 +127,7 @@ export const LoginPage: React.FC = () => {
               <input
                 type="text"
                 name="name"
+                autoComplete="name"
                 required
                 value={formData.name}
                 onChange={handleChange}
@@ -141,6 +142,7 @@ export const LoginPage: React.FC = () => {
             <input
               type="email"
               name="email"
+              autoComplete="email"
               required
               value={formData.email}
               onChange={handleChange}
@@ -154,6 +156,7 @@ export const LoginPage: React.FC = () => {
             <input
               type="password"
               name="password"
+              autoComplete={isRegistering ? 'new-password' : 'current-password'}
               required
               value={formData.password}
               onChange={handleChange}
