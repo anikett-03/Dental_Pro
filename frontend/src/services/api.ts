@@ -8,14 +8,36 @@ const getAuthHeaders = (): Record<string, string> => {
 
 // Safe JSON error parser — prevents crash when backend returns empty body
 // (e.g. 502/503 from Render free-tier cold starts)
-const safeJsonError = async (res: Response): Promise<any> => {
+const safeJsonError = async (res: Response): Promise<unknown> => {
   try {
     const text = await res.text();
-    if (!text || text.trim() === '') return {};
+    if (!text || text.trim() === '') return undefined;
     return JSON.parse(text);
   } catch {
-    return {};
+    return undefined;
   }
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const getErrorDetail = (payload: unknown): string | undefined => {
+  if (!isRecord(payload)) return undefined;
+
+  const detail = payload.detail;
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (!Array.isArray(detail)) return undefined;
+
+  const messages = detail
+    .map((item) => (isRecord(item) && typeof item.msg === 'string' ? item.msg : undefined))
+    .filter((message): message is string => Boolean(message));
+
+  return messages.length ? messages.join('; ') : undefined;
+};
+
+const throwApiError = async (res: Response, fallback: string): Promise<never> => {
+  const detail = getErrorDetail(await safeJsonError(res));
+  throw new Error(detail || `${fallback} (${res.status})`);
 };
 
 // Safe JSON success parser — prevents crash when backend returns truncated JSON body
@@ -28,8 +50,8 @@ const safeJsonResponse = async <T>(res: Response, context: string): Promise<T> =
       );
     }
     return JSON.parse(text) as T;
-  } catch (e: any) {
-    if (e.message.startsWith(context)) throw e;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(`${context}:`)) throw error;
     throw new Error(`${context}: The server response was incomplete. Please try again.`);
   }
 };
@@ -91,10 +113,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    if (!res.ok) {
-      const err = await safeJsonError(res);
-      throw new Error(err.detail || `Registration failed (${res.status})`);
-    }
+    if (!res.ok) await throwApiError(res, 'Registration failed');
     return safeJsonResponse<User>(res, 'Registration failed');
   },
 
@@ -108,18 +127,15 @@ export const api = {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params,
     });
-    if (!res.ok) {
-      const err = await safeJsonError(res);
-      throw new Error(err.detail || `Login failed (${res.status})`);
-    }
-    return safeJsonResponse<{ access_token: string; role: string; name: string }>(res, 'Login failed');
+    if (!res.ok) await throwApiError(res, 'Login failed');
+    return safeJsonResponse<{ access_token: string; role: User['role']; name: string }>(res, 'Login failed');
   },
 
   async getMe(): Promise<User> {
     const res = await fetch(`${API_BASE_URL}/auth/me`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to retrieve profile');
+    if (!res.ok) await throwApiError(res, 'Failed to retrieve profile');
     return safeJsonResponse<User>(res, 'Failed to retrieve profile');
   },
 
@@ -133,10 +149,7 @@ export const api = {
       headers: getAuthHeaders(),
       body: formData,
     });
-    if (!res.ok) {
-      const err = await safeJsonError(res);
-      throw new Error(err.detail || `Upload and diagnosis failed (${res.status})`);
-    }
+    if (!res.ok) await throwApiError(res, 'Upload and diagnosis failed');
     return safeJsonResponse<Scan>(res, 'Diagnosis response failed');
   },
 
@@ -145,7 +158,7 @@ export const api = {
     const res = await fetch(`${API_BASE_URL}/patient/history`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to load patient history');
+    if (!res.ok) await throwApiError(res, 'Failed to load patient history');
     return safeJsonResponse<Scan[]>(res, 'Failed to load patient history');
   },
 
@@ -153,7 +166,7 @@ export const api = {
     const res = await fetch(`${API_BASE_URL}/patient/health-trend`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to load health trends');
+    if (!res.ok) await throwApiError(res, 'Failed to load health trends');
     return safeJsonResponse<HealthScore[]>(res, 'Failed to load health trends');
   },
 
@@ -166,7 +179,7 @@ export const api = {
       },
       body: JSON.stringify({ scan_id: scanId, dentist_notes: notes }),
     });
-    if (!res.ok) throw new Error('Failed to generate PDF report');
+    if (!res.ok) await throwApiError(res, 'Failed to generate PDF report');
     return res.blob();
   },
 
@@ -180,7 +193,7 @@ export const api = {
       },
       body: JSON.stringify({ message }),
     });
-    if (!res.ok) throw new Error('Chat assistant error');
+    if (!res.ok) await throwApiError(res, 'Chat assistant error');
     return safeJsonResponse<{ response: string; timestamp: string }>(res, 'Chat assistant error');
   },
 
@@ -189,7 +202,7 @@ export const api = {
     const res = await fetch(`${API_BASE_URL}/admin/analytics`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to fetch admin stats');
+    if (!res.ok) await throwApiError(res, 'Failed to fetch admin stats');
     return safeJsonResponse<any>(res, 'Failed to fetch admin stats');
   },
 
@@ -197,7 +210,7 @@ export const api = {
     const res = await fetch(`${API_BASE_URL}/admin/users`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to list system users');
+    if (!res.ok) await throwApiError(res, 'Failed to list system users');
     return safeJsonResponse<User[]>(res, 'Failed to list system users');
   },
 
@@ -205,7 +218,7 @@ export const api = {
     const res = await fetch(`${API_BASE_URL}/admin/scans`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to list system scans');
+    if (!res.ok) await throwApiError(res, 'Failed to list system scans');
     return safeJsonResponse<Scan[]>(res, 'Failed to list system scans');
   },
 
@@ -218,7 +231,7 @@ export const api = {
       },
       body: JSON.stringify({ dentist_notes: notes }),
     });
-    if (!res.ok) throw new Error('Failed to submit clinical remarks');
+    if (!res.ok) await throwApiError(res, 'Failed to submit clinical remarks');
     return safeJsonResponse<Scan>(res, 'Failed to submit clinical remarks');
   },
 };
